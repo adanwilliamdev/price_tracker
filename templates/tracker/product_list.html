@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rastreador de Preços</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { border: 1px solid #ddd; padding: .5rem; text-align: left; vertical-align: top; }
+        th { background: #f4f4f4; }
+        form.inline { display: inline; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; }
+        .messages { list-style: none; padding: 0; }
+        .messages li { padding: .5rem; margin: .25rem 0; border-radius: 4px; }
+        .success { background: #d4edda; } .error { background: #f8d7da; } .warning { background: #fff3cd; }
+        .btn { padding: .3rem .6rem; cursor: pointer; }
+        .hit { color: #0a7a2f; font-weight: 600; }
+        .err { color: #a33; font-size: .85em; display: block; }
+        .add-form { display: flex; gap: .5rem; flex-wrap: wrap; }
+        .add-form input[type=url] { flex: 1 1 320px; }
+        svg.spark { width: 100%; height: 80px; background: #fafafa; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <h1>Rastreador de Preços</h1>
+        <div>
+            <strong>{{ user.username }}</strong>
+            <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}
+                <button class="btn" type="submit">Sair</button>
+            </form>
+        </div>
+    </div>
+
+    {% if messages %}
+    <ul class="messages">
+        {% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    <h2>Cadastrar produto</h2>
+    <form method="post" class="add-form">
+        {% csrf_token %}
+        <input type="url" name="url" placeholder="https://..." required>
+        <input type="text" name="target_price" placeholder="Preço desejado (ex: 199,90)" required>
+        <button class="btn" type="submit">Adicionar</button>
+    </form>
+
+    <h2>Meus produtos</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Preço desejado</th>
+                <th>Último preço</th>
+                <th>Última checagem</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for p in products %}
+            <tr>
+                <td>
+                    <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">{{ p.name|default:p.url|truncatechars:60 }}</a>
+                    {% if not p.is_active %}<em>(pausado)</em>{% endif %}
+                    {% if p.last_error %}<span class="err">⚠ {{ p.last_error }}</span>{% endif %}
+                </td>
+                <td>R$ {{ p.target_price|floatformat:2 }}</td>
+                <td>
+                    {% if p.latest_price is not None %}
+                        <span {% if p.latest_price <= p.target_price %}class="hit"{% endif %}>R$ {{ p.latest_price|floatformat:2 }}</span>
+                    {% else %}—{% endif %}
+                </td>
+                <td>{{ p.last_checked|date:"d/m/Y H:i"|default:"—" }}</td>
+                <td>
+                    <button class="btn" type="button" data-history="{% url 'product_history' p.id %}">Histórico</button>
+                    <form method="post" action="{% url 'product_scrape_now' p.id %}" class="inline">{% csrf_token %}
+                        <button class="btn" type="submit">Verificar agora</button>
+                    </form>
+                    <form method="post" action="{% url 'product_delete' p.id %}" class="inline"
+                          onsubmit="return confirm('Remover este produto?');">
+                        {% csrf_token %}
+                        <button class="btn" type="submit">Remover</button>
+                    </form>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5">Nenhum produto cadastrado ainda.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+<script>
+// Histórico de preços: gráfico simples em SVG, sem bibliotecas externas.
+document.querySelectorAll('[data-history]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+        const row = btn.closest('tr');
+        const next = row.nextElementSibling;
+        if (next && next.classList.contains('history-row')) { next.remove(); return; }
+        const resp = await fetch(btn.dataset.history);
+        const data = (await resp.json()).history;
+        const tr = document.createElement('tr');
+        tr.className = 'history-row';
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        if (data.length < 2) {
+            td.textContent = data.length ? 'Apenas 1 leitura até agora: R$ ' + data[0].price.toFixed(2) : 'Sem histórico ainda.';
+        } else {
+            const prices = data.map(d => d.price), min = Math.min(...prices), max = Math.max(...prices);
+            const span = (max - min) || 1, W = 600, H = 70;
+            const pts = prices.map((p, i) => (i / (prices.length - 1) * W).toFixed(1) + ',' + (H - (p - min) / span * H + 5).toFixed(1)).join(' ');
+            td.innerHTML = '<svg class="spark" viewBox="0 0 ' + W + ' ' + (H + 10) + '" preserveAspectRatio="none">' +
+                '<polyline fill="none" stroke="#2563eb" stroke-width="2" points="' + pts + '"/></svg>' +
+                '<small>Mín R$ ' + min.toFixed(2) + ' · Máx R$ ' + max.toFixed(2) + ' · ' + data.length + ' leituras</small>';
+        }
+        tr.appendChild(td);
+        row.after(tr);
+    });
+});
+</script>
+</body>
+</html>
