@@ -103,6 +103,21 @@ playwright install chromium
 e defina `PLAYWRIGHT_ENABLED=True` no `.env`. O navegador só é usado quando o método rápido falha.
 Observação: alguns sites (Amazon, Mercado Livre etc.) bloqueiam robôs (`HTTP 403/429`); respeite os termos de uso de cada loja e evite intervalos muito curtos.
 
+## Interface
+
+Telas em Django templates (sem build, sem Node, sem CDN; funciona offline):
+
+- **Login** com painel de apresentação.
+- **Seus produtos:** formulário de cadastro, filtros (Todos / No preço / Com problema / Pausados) e uma linha por produto com:
+  - etiqueta de preço (amarela; fica **verde** quando atinge o preço desejado);
+  - régua mostrando a distância entre o preço atual (círculo) e o desejado (traço);
+  - menor preço já visto, aviso de erro da última verificação e ações (Histórico, Verificar agora, Pausar/Retomar, Remover).
+- **Histórico:** gráfico em SVG com linha do preço desejado e tooltip (mouse ou toque).
+- Tema claro/escuro automático, layout responsivo e navegação por teclado.
+
+Arquivos: `templates/base.html`, `templates/tracker/product_list.html`, `templates/registration/login.html`, `tracker/static/tracker/app.css` e `app.js`.
+Para trocar as cores, edite as variáveis no início de `app.css` (`--tag`, `--hit`, `--ink`...).
+
 ## Estrutura
 
 ```
@@ -115,6 +130,7 @@ price_tracker/
 │   ├── tasks.py            # scrape_all_products, scrape_single_product, send_alert_email
 │   ├── views.py / urls.py  # lista, cadastro, remoção, "verificar agora", histórico (JSON)
 │   ├── admin.py
+│   ├── static/tracker/     # app.css + app.js (interface)
 │   ├── management/commands/scrape_now.py
 │   └── tests/
 ├── templates/

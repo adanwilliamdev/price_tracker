@@ -82,3 +82,45 @@ class ViewTests(TestCase):
         resp = self.client.post(reverse('product_delete', args=[product.id]))
         self.assertEqual(resp.status_code, 404)
         self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+
+class UiTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('ana', 'ana@example.com', 'pw12345!')
+        self.client.login(username='ana', password='pw12345!')
+
+    def test_list_renders_status_and_gauge(self):
+        hit = Product.objects.create(user=self.user, url='https://www.loja.example/a', target_price=Decimal('100'))
+        PriceHistory.objects.create(product=hit, price=Decimal('80.00'))
+        waiting = Product.objects.create(user=self.user, url='https://loja.example/b', target_price=Decimal('100'))
+        PriceHistory.objects.create(product=waiting, price=Decimal('150.00'))
+        Product.objects.create(user=self.user, url='https://loja.example/c', target_price=Decimal('50'))
+        resp = self.client.get(reverse('product_list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'tag-hit')
+        self.assertContains(resp, 'Faltam R$')
+        self.assertContains(resp, 'Aguardando a primeira leitura')
+        self.assertContains(resp, 'loja.example')  # domínio sem "www."
+        self.assertEqual(resp.context['counts']['hit'], 1)
+
+    def test_empty_state(self):
+        resp = self.client.get(reverse('product_list'))
+        self.assertContains(resp, 'Nenhum produto por aqui ainda')
+
+    def test_toggle_pauses_product(self):
+        product = Product.objects.create(user=self.user, url='https://loja.example/a', target_price=Decimal('10'))
+        self.client.post(reverse('product_toggle', args=[product.id]))
+        product.refresh_from_db()
+        self.assertFalse(product.is_active)
+
+    def test_history_json_has_target(self):
+        product = Product.objects.create(user=self.user, url='https://loja.example/a', target_price=Decimal('10'))
+        PriceHistory.objects.create(product=product, price=Decimal('12.50'))
+        data = self.client.get(reverse('product_history', args=[product.id])).json()
+        self.assertEqual(data['target'], 10.0)
+        self.assertEqual(data['history'][0]['price'], 12.5)
+
+    def test_login_page_renders(self):
+        self.client.logout()
+        resp = self.client.get(reverse('login'))
+        self.assertContains(resp, 'Compre quando o preço chegar')
