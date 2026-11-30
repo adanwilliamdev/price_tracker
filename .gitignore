@@ -1,9 +1,4 @@
-venv/
-.venv/
-__pycache__/
-*.pyc
-db.sqlite3
+out/
+build/
+data/
 .env
-*.log
-.idea/
-.vscode/
