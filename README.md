@@ -1,77 +1,296 @@
-# 🛒 Price Tracker — Java puro
+# 🛒 Price Tracker
 
-Versão em **Java puro** (JDK 21, **zero dependências**) do Price Tracker: back-end e front-end escritos em Java.
-Rastreia preços de produtos, guarda o histórico, desenha o gráfico e envia alerta por e-mail quando o preço atinge a meta.
+Aplicação de monitoramento de preços desenvolvida inteiramente em **Java 21**, sem dependências externas. Permite acompanhar preços de produtos, armazenar históricos de variação, visualizar gráficos e receber alertas por e-mail quando um produto atinge o preço desejado.
 
-## Como rodar
+## 🚀 Tecnologias
 
-Requisito: **JDK 21+** (só isso; não há Maven, Gradle, banco de dados, Redis ou Node).
+- **Java 21** (JDK)
+- **Java HTTP Server** (`com.sun.net.httpserver`)
+- **Java HTTP Client** (`java.net.http`)
+- **HTML5**
+- **CSS3**
+- **SVG** para gráficos
+- **TSV** para persistência de dados
+- **SMTP** para envio de notificações
+
+O projeto utiliza exclusivamente recursos nativos do JDK, sem Maven, Gradle, frameworks ou dependências externas.
+
+## ✨ Funcionalidades
+
+- Monitoramento automático de preços de produtos
+- Extração de preços de páginas web
+- Histórico de variação de preços
+- Gráficos SVG gerados dinamicamente
+- Configuração de preço-alvo
+- Alertas por e-mail quando o preço desejado é atingido
+- Autenticação com armazenamento seguro de senhas
+- Sessões de usuário e proteção CSRF
+- Isolamento de dados entre usuários
+- Limitação de tentativas de login
+- Proteção contra SSRF
+- Filtros para produtos monitorados
+- Interface com tema claro e escuro
+- Verificação manual de preços
+- Persistência de dados em arquivos
+- Interface totalmente renderizada no servidor, sem JavaScript
+
+## ⚙️ Requisitos
+
+- JDK 21 ou superior
+- Sistema operacional Windows, Linux ou macOS
+
+Nenhuma outra ferramenta é necessária para compilar ou executar o projeto.
+
+## 📦 Instalação e execução
+
+### 1. Compilar o projeto
+
+Linux e macOS:
 
 ```bash
-./build.sh                      # compila, roda os testes e gera build/price-tracker.jar   (Windows: build.bat)
-java -jar build/price-tracker.jar create-user ana ana@email.com   # pede a senha (mín. 8 caracteres)
-java -jar build/price-tracker.jar serve                           # http://127.0.0.1:8000
+./build.sh
 ```
 
-Outros comandos:
+Windows:
+
+```bat
+build.bat
+```
+
+O script compila o código, executa os testes automatizados e gera o arquivo:
+
+```text
+build/price-tracker.jar
+```
+
+### 2. Criar um usuário
 
 ```bash
-java -jar build/price-tracker.jar scrape-now               # verifica todos os produtos ativos agora
-java -jar build/price-tracker.jar scrape-now --product 3   # só o produto 3
+java -jar build/price-tracker.jar create-user ana ana@email.com
 ```
 
-Configuração em variáveis de ambiente ou `.env` (veja `.env.example`): porta, pasta de dados, intervalo de verificação, SMTP.
+A senha será solicitada interativamente, com mínimo de 8 caracteres.
 
-## O que virou o quê
+### 3. Iniciar o servidor
 
-| Django / Python | Java puro |
+```bash
+java -jar build/price-tracker.jar serve
+```
+
+A aplicação estará disponível em:
+
+```text
+http://127.0.0.1:8000
+```
+
+## 🖥️ Comandos disponíveis
+
+| Comando | Descrição |
 |---|---|
-| Django (views, URLs, auth, sessões, CSRF) | `com.sun.net.httpserver` + `App`, `Auth` (PBKDF2, sessões, CSRF, limite de tentativas) |
-| Templates Django + `app.js` | `Views` gera o HTML no servidor; **sem JavaScript** (CSP `script-src 'none'`) |
-| ORM + SQLite/PostgreSQL | `Store`: arquivos TSV em `data/`, gravação atômica |
-| Celery + Beat + Redis | `Monitor`: pool de threads + `ScheduledExecutorService` |
-| `requests` + BeautifulSoup | `java.net.http` + `Html`/`Json` (parsers próprios) em `Scraper` |
-| `send_mail` | `Mailer` (console ou cliente SMTP próprio com STARTTLS/SSL) |
-| `manage.py scrape_now` / `createsuperuser` | comandos `scrape-now` / `create-user` |
+| `serve` | Inicia o servidor HTTP |
+| `create-user` | Cria uma nova conta de usuário |
+| `scrape-now` | Executa uma verificação imediata de preços |
 
-Mantidos: ordem de extração (JSON-LD → meta/itemprop → heurística de DOM), `parse_price` pt-BR/en-US, proteção SSRF,
-alerta no máximo 1× a cada 24 h, registro de falhas, tema claro/escuro, régua e gráfico de histórico, filtros.
+### Verificar todos os produtos
 
-## Diferenças em relação à versão Python
-
-- **Interface sem JavaScript.** Filtros e "Histórico" são links (`/?filtro=hit`, `/?historico=ID`); o gráfico SVG é gerado no servidor
-  (dica ao passar o mouse nos pontos via `<title>` nativo); "Remover" abre uma tela de confirmação.
-- **Playwright removido** (fallback para páginas que montam o preço com JavaScript). Não existe equivalente no JDK; para tê-lo seria
-  preciso adicionar a biblioteca *Playwright for Java*.
-- **Painel `/admin` removido.** Usuários são criados pelo comando `create-user`.
-- **Sessões em memória:** reiniciar o servidor desloga os usuários.
-- **Dados em arquivos TSV** (mais simples, adequado a uso pessoal/pequeno). Não há migração automática do `db.sqlite3` antigo.
-- **Melhorias:** redirecionamentos HTTP são revalidados contra SSRF a cada salto, tamanho máximo de resposta (8 MB), limite de
-  tentativas de login por IP, cabeçalhos de segurança, senhas com PBKDF2-SHA256.
-
-## Testes
-
-`./build.sh` executa `tracker.AllTests` (34 testes: parser de preço/HTML, SSRF, persistência, alertas, e-mail e o servidor HTTP
-de ponta a ponta com login, CSRF e isolamento entre usuários), sem JUnit. Para rodar só os testes: `java -cp out tracker.AllTests`.
-
-## Estrutura
-
-```
-src/main/java/tracker/
-  Main.java      CLI (serve | create-user | scrape-now)
-  App.java       servidor HTTP, rotas, sessões, CSRF
-  Views.java     HTML + gráfico SVG (front-end em Java)
-  Monitor.java   verificação periódica, histórico, alertas
-  Scraper.java   download + extração de preço + proteção SSRF
-  Html.java / Json.java   parsers mínimos
-  Store.java     persistência TSV        Models.java   entidades
-  Auth.java      senhas e sessões        Mailer.java   console/SMTP
-  Config.java    .env / ambiente         Fmt.java      formatação pt-BR
-src/main/resources/static/app.css
-src/test/java/tracker/AllTests.java
+```bash
+java -jar build/price-tracker.jar scrape-now
 ```
 
-## Produção
+### Verificar um produto específico
 
-Coloque atrás de um proxy HTTPS (nginx/Caddy), defina `COOKIE_SECURE=true`, mantenha `HOST=127.0.0.1`, configure SMTP real e
-faça backup da pasta `data/`. O limite de login usa o IP da conexão (atrás de proxy, ele verá o IP do proxy).
+```bash
+java -jar build/price-tracker.jar scrape-now --product 3
+```
+
+## 🔧 Configuração
+
+As configurações podem ser definidas por variáveis de ambiente ou por um arquivo `.env`.
+
+Consulte o arquivo `.env.example` para visualizar todas as opções disponíveis.
+
+Configurações incluem:
+
+- Porta do servidor
+- Host de escuta
+- Diretório de armazenamento
+- Intervalo de monitoramento
+- Configurações SMTP
+- Segurança de cookies
+- Configurações de e-mail
+
+## 🏗️ Arquitetura
+
+O projeto utiliza uma arquitetura modular, organizada por responsabilidades.
+
+| Componente | Responsabilidade |
+|---|---|
+| `Main` | Interface de linha de comando e inicialização |
+| `App` | Servidor HTTP, rotas, autenticação, sessões e CSRF |
+| `Views` | Renderização HTML e gráficos SVG |
+| `Monitor` | Monitoramento periódico, histórico e alertas |
+| `Scraper` | Download de páginas e extração de preços |
+| `Html` | Parsing e processamento de HTML |
+| `Json` | Parsing de JSON |
+| `Store` | Persistência e gerenciamento de dados |
+| `Models` | Entidades e estruturas de domínio |
+| `Auth` | Autenticação, hash de senhas e sessões |
+| `Mailer` | Envio de e-mails via SMTP |
+| `Config` | Configurações da aplicação |
+| `Fmt` | Formatação de valores e dados |
+
+## 📁 Estrutura do projeto
+
+```text
+Price-Tracker/
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── tracker/
+│   │   │       ├── Main.java
+│   │   │       ├── App.java
+│   │   │       ├── Views.java
+│   │   │       ├── Monitor.java
+│   │   │       ├── Scraper.java
+│   │   │       ├── Html.java
+│   │   │       ├── Json.java
+│   │   │       ├── Store.java
+│   │   │       ├── Models.java
+│   │   │       ├── Auth.java
+│   │   │       ├── Mailer.java
+│   │   │       ├── Config.java
+│   │   │       └── Fmt.java
+│   │   └── resources/
+│   │       └── static/
+│   │           └── app.css
+│   └── test/
+│       └── java/
+│           └── tracker/
+│               └── AllTests.java
+├── data/
+├── build.sh
+├── build.bat
+├── .env.example
+└── README.md
+```
+
+## 🔐 Segurança
+
+O projeto implementa mecanismos de segurança para proteger usuários e operações:
+
+- Hash de senhas com PBKDF2-SHA256
+- Proteção contra CSRF
+- Controle de sessões
+- Limitação de tentativas de login por IP
+- Proteção contra SSRF
+- Revalidação de redirecionamentos HTTP
+- Limite de 8 MB para respostas HTTP
+- Cabeçalhos de segurança
+- Isolamento de dados entre usuários
+- Content Security Policy com `script-src 'none'`
+
+## 🧪 Testes
+
+O projeto possui testes automatizados executados sem dependências externas.
+
+A suíte cobre:
+
+- Parsing e formatação de preços
+- Extração de dados HTML
+- Parsing JSON
+- Proteção SSRF
+- Persistência de dados
+- Monitoramento de preços
+- Sistema de alertas
+- Envio de e-mails
+- Servidor HTTP
+- Autenticação e login
+- Proteção CSRF
+- Isolamento entre usuários
+
+### Executar os testes
+
+```bash
+./build.sh
+```
+
+O script executa os testes automaticamente durante o processo de build.
+
+Para executar somente os testes:
+
+```bash
+java -cp out tracker.AllTests
+```
+
+## 📊 Monitoramento de preços
+
+O sistema realiza verificações periódicas dos produtos ativos utilizando um agendador e um pool de threads.
+
+Durante cada verificação, são registrados:
+
+- Preço atual
+- Data e hora da coleta
+- Histórico de variação
+- Status da verificação
+- Erros de coleta
+
+Quando o preço atinge a meta configurada, o sistema envia uma notificação por e-mail, respeitando o intervalo mínimo de 24 horas entre alertas para o mesmo produto.
+
+## 📈 Histórico de preços
+
+Cada produto possui um histórico de preços que permite acompanhar sua evolução ao longo do tempo.
+
+Os dados são utilizados para gerar gráficos SVG diretamente no servidor, sem bibliotecas gráficas ou JavaScript no navegador.
+
+## 💾 Persistência
+
+Os dados são armazenados localmente em arquivos TSV, com gravação atômica para reduzir o risco de corrupção durante operações de escrita.
+
+A estrutura de armazenamento contempla:
+
+- Usuários
+- Produtos monitorados
+- Histórico de preços
+- Configurações e dados associados
+
+Para preservar os dados, mantenha backups regulares do diretório `data/`.
+
+## 📧 Notificações
+
+O sistema suporta envio de e-mails através de SMTP, com suporte a TLS e SSL.
+
+Também disponibiliza modo de saída no console para facilitar desenvolvimento, testes e diagnóstico.
+
+## 🌐 Interface
+
+A interface é renderizada inteiramente no servidor utilizando Java.
+
+Características:
+
+- HTML gerado dinamicamente
+- CSS responsivo
+- Tema claro e escuro
+- Gráficos SVG
+- Filtros por status
+- Histórico de preços
+- Formulários tradicionais
+- Navegação sem JavaScript
+
+## 🚀 Deploy
+
+Para ambientes de produção:
+
+- Utilize um proxy reverso com HTTPS, como Nginx ou Caddy.
+- Configure `COOKIE_SECURE=true`.
+- Mantenha o servidor vinculado a `127.0.0.1` quando utilizado atrás de proxy.
+- Configure credenciais SMTP reais.
+- Faça backups regulares do diretório `data/`.
+- Restrinja o acesso aos arquivos de configuração e armazenamento.
+
+## 📄 Licença
+
+Este projeto está distribuído sob a licença definida no repositório.
+
+---
+
+Desenvolvido com **Java 21**, utilizando recursos nativos do JDK e foco em simplicidade, segurança e eficiência.
